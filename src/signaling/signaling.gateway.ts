@@ -37,4 +37,17 @@ export class SignalingGateway
     // 나를 제외한 다른 모든 접속자에게 데이터를 그대로 전달 (브로드캐스팅)
     client.broadcast.emit('message', data);
   }
+
+  @SubscribeMessage('join-room')
+  handleJoinRoom(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() roomId: string,
+  ) {
+    // 1. 소켓을 특정 방에 넣습니다.
+    client.join(roomId);
+    console.log(`👤 클라이언트 ${client.id}가 방 [${roomId}]에 입장함`);
+
+    // 2. 방에 있는 다른 사람들에게 새로운 유저가 왔다고 알림 (선택사항)
+    client.to(roomId).emit('user-joined', { userId: client.id });
+  }
 }
