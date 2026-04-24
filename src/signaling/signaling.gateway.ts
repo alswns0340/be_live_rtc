@@ -9,6 +9,18 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 
+interface RTCSessionDescriptionPayload {
+  type: 'offer' | 'answer' | 'pranswer' | 'rollback';
+  sdp: string;
+}
+
+interface RTCIceCandidatePayload {
+  candidate: string;
+  sdpMid?: string | null;
+  sdpMLineIndex?: number | null;
+  usernameFragment?: string | null;
+}
+
 @WebSocketGateway({
   cors: {
     origin: '*',
@@ -49,5 +61,42 @@ export class SignalingGateway
 
     // 2. 방에 있는 다른 사람들에게 새로운 유저가 왔다고 알림 (선택사항)
     client.to(roomId).emit('user-joined', { userId: client.id });
+  }
+
+  // 기존 message나 join-room 아래에 추가합니다.
+  @SubscribeMessage('offer')
+  handleOffer(
+    @ConnectedSocket() client: Socket,
+    @MessageBody()
+    data: { roomId: string; offer: RTCSessionDescriptionPayload }, // any 제거!
+  ) {
+    console.log(`[${data.roomId}] Offer 전달: ${client.id}`);
+    client
+      .to(data.roomId)
+      .emit('offer', { offer: data.offer, senderId: client.id });
+  }
+
+  @SubscribeMessage('answer')
+  handleAnswer(
+    @ConnectedSocket() client: Socket,
+    @MessageBody()
+    data: { roomId: string; answer: RTCSessionDescriptionPayload }, // any 제거!
+  ) {
+    console.log(`[${data.roomId}] Answer 전달: ${client.id}`);
+    client.to(data.roomId).emit('answer', {
+      answer: data.answer,
+      senderId: client.id,
+    });
+  }
+
+  @SubscribeMessage('ice-candidate')
+  handleIceCandidate(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { roomId: string; candidate: RTCIceCandidatePayload }, // any 제거!
+  ) {
+    client.to(data.roomId).emit('ice-candidate', {
+      candidate: data.candidate,
+      senderId: client.id,
+    });
   }
 }
